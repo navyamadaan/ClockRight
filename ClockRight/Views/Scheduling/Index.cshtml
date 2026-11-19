@@ -1,0 +1,95 @@
+﻿@model IEnumerable<ClockRight.Models.Shift>
+
+@{
+    ViewData["Title"] = "Weekly Schedule";
+}
+
+<div class="container mt-4">
+
+    <h2>ClockRight - Weekly Schedule</h2>
+
+    <p class="text-muted">
+        Manage employee schedules, shifts and staffing.
+    </p>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">
+            @TempData["Success"]
+        </div>
+    }
+
+    <table class="table table-bordered table-striped">
+        <thead class="table-dark">
+            <tr>
+                <th>Date</th>
+                <th>Start Time</th>
+                <th>End Time</th>
+                <th>Position</th>
+                <th>Assigned Employees</th>
+                <th>Staffing</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @foreach (var shift in Model)
+            {
+                <tr>
+                    <td>
+                        @shift.StartTime.ToString("MMM dd, yyyy")
+                    </td>
+
+                    <td>
+                        @shift.StartTime.ToString("hh:mm tt")
+                    </td>
+
+                    <td>
+                        @shift.EndTime.ToString("hh:mm tt")
+                    </td>
+
+                    <td>
+                        @(shift.Position?.Name ?? "Unknown")
+                    </td>
+
+                    <td>
+                        @if (shift.Assignments.Any())
+                        {
+                            @string.Join(", ",
+                                     shift.Assignments.Select(a =>
+                                     a.Employee?.FullName ?? "Unknown"))
+                        }
+                        else
+                        {
+                            <span class="text-danger">
+                                Unassigned
+                            </span>
+                        }
+                    </td>
+
+                    <td>
+                        @shift.Assignments.Count /
+                        @shift.RequiredStaff
+                    </td>
+
+                    <td>
+                        <a asp-controller="Scheduling"
+                           asp-action="Assign"
+                           asp-route-shiftId="@shift.Id"
+                           class="btn btn-primary btn-sm">
+                            Assign Employee
+                        </a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info">
+            No shifts available.
+        </div>
+    }
+
+</div>
