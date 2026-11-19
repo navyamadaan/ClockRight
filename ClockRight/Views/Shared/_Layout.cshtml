@@ -19,9 +19,53 @@
                 </button>
                 <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
                     <ul class="navbar-nav flex-grow-1">
+                        <!-- home & privacy nav bar(every1) -->
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
                         </li>
+                        
+                        <!-- Manager navigation -->
+                        @if (User.IsInRole("Manager"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Employees" asp-action="Index">
+                                    Manage Employees
+                                </a>
+                            </li>
+
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Shifts" asp-action="Index">
+                                    Manage Schedule
+                                </a>
+                            </li>
+                        }
+
+                        <!-- Employee navigation -->
+                        @if (User.IsInRole("Employee"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="TimeEntries" asp-action="Index">
+                                    My Time Entries
+                                </a>
+                            </li>
+
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Shifts" asp-action="Index">
+                                    My Schedule
+                                </a>
+                            </li>
+                        }
+
+                        <!-- Payroll Admin navigation -->
+                        @if (User.IsInRole("PayrollAdmin"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Payroll" asp-action="Index">
+                                    Payroll
+                                </a>
+                            </li>
+                        }
+                        
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
                         </li>
