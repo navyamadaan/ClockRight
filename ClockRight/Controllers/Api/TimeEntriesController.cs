@@ -11,6 +11,9 @@ namespace ClockRight.Controllers;
 [Produces("application/json")]
 public sealed class TimeEntriesController(ApplicationDbContext db) : ControllerBase
 {
+    private const int EarlyClockInGraceMinutes = 15;
+    private const int LateClockInGraceMinutes = 10;
+
     [HttpGet]
     [ProducesResponseType(typeof(IEnumerable<TimeEntryResponse>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IEnumerable<TimeEntryResponse>>> GetTimeEntries(
@@ -20,6 +23,8 @@ public sealed class TimeEntriesController(ApplicationDbContext db) : ControllerB
         var query = db.TimeEntries
             .AsNoTracking()
             .Include(t => t.Employee)
+            .Include(t => t.Shift)
+                .ThenInclude(s => s!.Position)
             .AsQueryable();
 
         if (employeeId.HasValue)
@@ -79,12 +84,18 @@ public sealed class TimeEntriesController(ApplicationDbContext db) : ControllerB
             });
         }
 
+        var now = DateTime.UtcNow;
+        Shift? shift = null;
+
         if (request.ShiftId.HasValue)
         {
-            var shiftExists = await db.Shifts
-                .AnyAsync(s => s.Id == request.ShiftId.Value, cancellationToken);
+            shift = await db.Shifts
+                .Include(s => s.Position)
+                .Include(s => s.Assignments)
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.Id == request.ShiftId.Value, cancellationToken);
 
-            if (!shiftExists)
+            if (shift is null)
             {
                 return NotFound(new ProblemDetails
                 {
@@ -93,13 +104,65 @@ public sealed class TimeEntriesController(ApplicationDbContext db) : ControllerB
                     Status = StatusCodes.Status404NotFound
                 });
             }
+
+            if (shift.Assignments.Count > 0 &&
+                !shift.Assignments.Any(a => a.EmployeeId == employee.Id))
+            {
+                return BadRequest(new ProblemDetails
+                {
+                    Title = "Employee not assigned to shift",
+                    Detail = $"Employee {employee.FullName} is not scheduled on shift {shift.Id}.",
+                    Status = StatusCodes.Status400BadRequest
+                });
+            }
+
+            var earliestAllowed = shift.StartTime.AddMinutes(-EarlyClockInGraceMinutes);
+            if (now < earliestAllowed)
+            {
+                return BadRequest(new ProblemDetails
+                {
+                    Title = "Clock-in too early",
+                    Detail = $"Clock-in is allowed no more than {EarlyClockInGraceMinutes} minutes before shift start ({earliestAllowed:u}).",
+                    Status = StatusCodes.Status400BadRequest
+                });
+            }
+
+            if (now > shift.EndTime)
+            {
+                return BadRequest(new ProblemDetails
+                {
+                    Title = "Shift already ended",
+                    Detail = $"Cannot clock in after shift end time ({shift.EndTime:u}).",
+                    Status = StatusCodes.Status400BadRequest
+                });
+            }
+
+            var activeShiftClockIns = await db.TimeEntries
+                .CountAsync(
+                    t => t.ShiftId == shift.Id && t.ClockOut == null,
+                    cancellationToken);
+
+            if (activeShiftClockIns >= shift.RequiredStaff)
+            {
+                var roleName = shift.Position?.Name ?? $"Position #{shift.PositionId}";
+                return Conflict(new ProblemDetails
+                {
+                    Title = "Role capacity reached for shift",
+                    Detail = $"Shift {shift.Id} ({roleName}) already has {activeShiftClockIns} of {shift.RequiredStaff} required staff clocked in.",
+                    Status = StatusCodes.Status409Conflict
+                });
+            }
+
+            var lateThreshold = shift.StartTime.AddMinutes(LateClockInGraceMinutes);
+            var isLate = now > lateThreshold;
+            _ = isLate;
         }
 
         var entry = new TimeEntry
         {
             EmployeeId = employee.Id,
             ShiftId = request.ShiftId,
-            ClockIn = DateTime.UtcNow,
+            ClockIn = now,
             ClockOut = null
         };
 
@@ -107,6 +170,7 @@ public sealed class TimeEntriesController(ApplicationDbContext db) : ControllerB
         await db.SaveChangesAsync(cancellationToken);
 
         entry.Employee = employee;
+        entry.Shift = shift;
         return CreatedAtAction(nameof(GetTimeEntries), new { employeeId = employee.Id }, MapToResponse(entry));
     }
 
@@ -132,6 +196,8 @@ public sealed class TimeEntriesController(ApplicationDbContext db) : ControllerB
         }
 
         var openEntry = await db.TimeEntries
+            .Include(t => t.Shift)
+                .ThenInclude(s => s!.Position)
             .Where(t => t.EmployeeId == request.EmployeeId && t.ClockOut == null)
             .OrderByDescending(t => t.ClockIn)
             .FirstOrDefaultAsync(cancellationToken);
@@ -168,10 +234,13 @@ public sealed class TimeEntriesController(ApplicationDbContext db) : ControllerB
             ? entry.Employee.FullName
             : $"Employee #{entry.EmployeeId}";
 
+        var positionName = entry.Shift?.Position?.Name ?? "Unassigned";
+
         return new TimeEntryResponse(
             Id: entry.Id,
             EmployeeId: entry.EmployeeId,
             EmployeeName: employeeName,
+            PositionName: positionName,
             ShiftId: entry.ShiftId,
             ClockIn: entry.ClockIn,
             ClockOut: entry.ClockOut,

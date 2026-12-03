@@ -13,6 +13,7 @@ public sealed record TimeEntryResponse(
     int Id,
     int EmployeeId,
     string EmployeeName,
+    string PositionName,
     int? ShiftId,
     DateTime ClockIn,
     DateTime? ClockOut,
