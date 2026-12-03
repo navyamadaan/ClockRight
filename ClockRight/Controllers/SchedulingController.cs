@@ -56,7 +56,7 @@ namespace ClockRight.Controllers
             return View(shift);
         }
 
-        // POST: Assign employee with conflict validation
+        // POST: Assign employee with conflict and rest validation
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Assign(
@@ -101,6 +101,48 @@ namespace ClockRight.Controllers
                 return RedirectToAction(
                     nameof(Assign), new { shiftId });
             }
+
+            // Check rest period between shifts
+            bool insufficientRest = await _schedulingService
+                .HasInsufficientRestAsync(employeeId, shift);
+
+            if (insufficientRest)
+            {
+                TempData["Error"] =
+                    "Rest Period Warning! This employee has less " +
+                    "than 8 hours between scheduled shifts. " +
+                    "Please review the schedule.";
+
+                return RedirectToAction(
+                    nameof(Assign), new { shiftId });
+            }
+
+            // Prevent scheduling during approved time off
+            var shiftStartDate =
+                DateOnly.FromDateTime(shift.StartTime);
+
+            var shiftEndDate =
+                DateOnly.FromDateTime(
+                    shift.EndTime.AddTicks(-1));
+
+            bool hasApprovedTimeOff = await _context
+                .Set<TimeOffRequest>()
+                .AnyAsync(r =>
+                    r.EmployeeId == employeeId &&
+                    r.Status == RequestStatus.Approved &&
+                    r.StartDate <= shiftEndDate &&
+                    r.EndDate >= shiftStartDate);
+
+            if (hasApprovedTimeOff)
+            {
+                TempData["Error"] =
+                    "This employee has approved time off " +
+                    "during the selected shift. Assignment rejected.";
+
+                return RedirectToAction(
+                    nameof(Assign), new { shiftId });
+            }
+
 
             // Save the assignment
             var assignment = new ShiftAssignment
