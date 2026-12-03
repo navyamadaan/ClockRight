@@ -1,0 +1,157 @@
+@model ClockRight.Models.ViewModels.PayrollDetailsViewModel
+
+@{
+    ViewData["Title"] = "Payroll Details";
+}
+
+<div class="container mt-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Payroll Details</h2>
+            <p class="text-muted mb-0">
+                Pay Period:
+                @Model.StartDate.ToString("MMM dd, yyyy")
+                -
+                @Model.EndDate.ToString("MMM dd, yyyy")
+            </p>
+        </div>
+
+        <a asp-controller="Payroll"
+           asp-action="Index"
+           class="btn btn-outline-secondary">
+            Back to Payroll
+        </a>
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted mb-1">Employees</p>
+                    <h4>@Model.PayStubs.Count</h4>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted mb-1">Regular Pay</p>
+                    <h4>@Model.TotalRegularPay.ToString("C")</h4>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted mb-1">Overtime Pay</p>
+                    <h4>@Model.TotalOvertimePay.ToString("C")</h4>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted mb-1">Gross Payroll</p>
+                    <h4 class="text-success">
+                        @Model.TotalGrossPay.ToString("C")
+                    </h4>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="card shadow-sm">
+
+        <div class="card-header d-flex justify-content-between">
+            <h5 class="mb-0">Employee Pay Stubs</h5>
+
+            <span class="badge bg-success">
+                @Model.Status
+            </span>
+        </div>
+
+        <div class="card-body">
+
+            @if (!Model.PayStubs.Any())
+            {
+                <div class="alert alert-info">
+                    No payroll records have been generated for this period.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+
+                        <thead class="table-light">
+                            <tr>
+                                <th>Employee</th>
+                                <th>Regular Hours</th>
+                                <th>Overtime Hours</th>
+                                <th>Hourly Rate</th>
+                                <th>Regular Pay</th>
+                                <th>Overtime Pay</th>
+                                <th>Holiday Pay</th>
+                                <th>Gross Pay</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach (var stub in Model.PayStubs)
+                            {
+                                <tr>
+                                    <td>
+                                        @(stub.Employee?.FullName ?? "Unknown")
+                                    </td>
+
+                                    <td>@stub.RegularHours.ToString("N2")</td>
+
+                                    <td>
+                                        <span class="text-danger">
+                                            @stub.OvertimeHours.ToString("N2")
+                                        </span>
+                                    </td>
+
+                                    <td>@stub.HourlyRate.ToString("C")</td>
+
+                                    <td>@stub.RegularPay.ToString("C")</td>
+
+                                    <td>@stub.OvertimePay.ToString("C")</td>
+
+                                    <td>@stub.HolidayPay.ToString("C")</td>
+
+                                    <td>
+                                        <strong>
+                                            @stub.GrossPay.ToString("C")
+                                        </strong>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+
+                        <tfoot class="table-light">
+                            <tr>
+                                <th colspan="4">Total</th>
+                                <th>@Model.TotalRegularPay.ToString("C")</th>
+                                <th>@Model.TotalOvertimePay.ToString("C")</th>
+                                <th>@Model.TotalHolidayPay.ToString("C")</th>
+                                <th class="text-success">
+                                    @Model.TotalGrossPay.ToString("C")
+                                </th>
+                            </tr>
+                        </tfoot>
+
+                    </table>
+                </div>
+            }
+
+        </div>
+    </div>
+
+</div>
