@@ -19,36 +19,54 @@ public class OvertimeCalculator
         return Math.Max(0, hoursWorked - OvertimeThreshold);
     }
 
+    public decimal CalculateRegularPay(
+        decimal hoursWorked,
+        decimal hourlyRate)
+    {
+        ValidateInputs(hoursWorked, hourlyRate);
+
+        return CalculateRegularHours(hoursWorked) * hourlyRate;
+    }
+
+    public decimal CalculateOvertimePay(
+        decimal hoursWorked,
+        decimal hourlyRate)
+    {
+        ValidateInputs(hoursWorked, hourlyRate);
+
+        return CalculateOvertimeHours(hoursWorked)
+               * hourlyRate * OvertimeMultiplier;
+    }
+
     public decimal CalculateGrossPay(
+        decimal hoursWorked,
+        decimal hourlyRate)
+    {
+        return CalculateRegularPay(hoursWorked, hourlyRate)
+               + CalculateOvertimePay(hoursWorked, hourlyRate);
+    }
+
+    private static void ValidateInputs(
         decimal hoursWorked,
         decimal hourlyRate)
     {
         ValidateHours(hoursWorked);
 
         if (hourlyRate < 0)
+        {
             throw new ArgumentOutOfRangeException(
                 nameof(hourlyRate),
                 "Hourly rate cannot be negative.");
-
-        decimal regularHours =
-            CalculateRegularHours(hoursWorked);
-
-        decimal overtimeHours =
-            CalculateOvertimeHours(hoursWorked);
-
-        decimal regularPay = regularHours * hourlyRate;
-
-        decimal overtimePay =
-            overtimeHours * hourlyRate * OvertimeMultiplier;
-
-        return regularPay + overtimePay;
+        }
     }
 
     private static void ValidateHours(decimal hoursWorked)
     {
         if (hoursWorked < 0)
+        {
             throw new ArgumentOutOfRangeException(
                 nameof(hoursWorked),
                 "Hours worked cannot be negative.");
+        }
     }
 }
