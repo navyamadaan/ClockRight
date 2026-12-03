@@ -52,6 +52,9 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
                     };
                 });
 
+
+builder.Services.AddScoped<ClockRight.Services.SchedulingService>();
+
 var app = builder.Build();
 
 // Seed Identity roles and test users during development(Naaz)
