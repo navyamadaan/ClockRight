@@ -21,8 +21,8 @@ namespace ClockRight.Services
                 .AnyAsync(a =>
                     a.EmployeeId == employeeId &&
                     a.ShiftId != newShift.Id &&
-                    a.Shift.StartTime < newShift.EndTime &&
-                    a.Shift.EndTime > newShift.StartTime);
+                    a.Shift!.StartTime < newShift.EndTime &&
+                    a.Shift!.EndTime > newShift.StartTime);
         }
 
         public async Task<bool> HasInsufficientRestAsync(
@@ -35,12 +35,12 @@ namespace ClockRight.Services
                     a.EmployeeId == employeeId &&
                     a.ShiftId != newShift.Id &&
                     (
-                        (a.Shift.EndTime <= newShift.StartTime &&
-                         a.Shift.EndTime >
+                        (a.Shift!.EndTime <= newShift.StartTime &&
+                         a.Shift!.EndTime >
                             newShift.StartTime.AddHours(-minimumRestHours))
                         ||
-                        (a.Shift.StartTime >= newShift.EndTime &&
-                         a.Shift.StartTime <
+                        (a.Shift!.StartTime >= newShift.EndTime &&
+                         a.Shift!.StartTime <
                             newShift.EndTime.AddHours(minimumRestHours))
                     ));
         }

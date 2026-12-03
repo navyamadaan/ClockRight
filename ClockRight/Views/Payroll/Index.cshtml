@@ -14,6 +14,16 @@
             </p>
         </div>
     </div>
+    
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
 
     <div class="card shadow-sm">
         <div class="card-header">
@@ -87,6 +97,22 @@
                                            class="btn btn-sm btn-outline-primary">
                                             View Details
                                         </a>
+                                        
+                                        
+                                        @if (period.Status ==
+                                             ClockRight.Models.PayPeriodStatus.Open)
+                                        {
+                                            <form asp-controller="Payroll"
+                                                  asp-action="Process"
+                                                  asp-route-id="@period.Id"
+                                                  method="post"
+                                                  class="d-inline"
+                                                  onsubmit="return confirm('Process payroll for this pay period? This cannot be undone.');">
+                                                <button type="submit" class="btn btn-sm btn-success">
+                                                    Process
+                                                </button>
+                                            </form>
+                                        }
                                     </td>
                                 </tr>
                             }
