@@ -1,0 +1,101 @@
+@model IEnumerable<ClockRight.Models.ViewModels.PayrollPeriodViewModel>
+
+@{
+    ViewData["Title"] = "Payroll";
+}
+
+<div class="container mt-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Payroll Management</h2>
+            <p class="text-muted">
+                View pay periods and generated payroll records.
+            </p>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header">
+            <h5 class="mb-0">Pay Periods</h5>
+        </div>
+
+        <div class="card-body">
+
+            @if (!Model.Any())
+            {
+                <div class="alert alert-info">
+                    No pay periods found.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Pay Period</th>
+                                <th>Status</th>
+                                <th>Employees</th>
+                                <th>Total Gross Pay</th>
+                                <th>Processed At</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach (var period in Model)
+                            {
+                                <tr>
+                                    <td>
+                                        @period.StartDate.ToString("MMM dd, yyyy")
+                                        -
+                                        @period.EndDate.ToString("MMM dd, yyyy")
+                                    </td>
+
+                                    <td>
+                                        @if (period.Status ==
+                                            ClockRight.Models.PayPeriodStatus.Processed)
+                                        {
+                                            <span class="badge bg-success">
+                                                Processed
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-warning text-dark">
+                                                @period.Status
+                                            </span>
+                                        }
+                                    </td>
+
+                                    <td>@period.EmployeeCount</td>
+
+                                    <td>
+                                        @period.TotalGrossPay.ToString("C")
+                                    </td>
+
+                                    <td>
+                                        @(period.ProcessedAt?.ToLocalTime()
+                                            .ToString("MMM dd, yyyy hh:mm tt") ?? "-")
+                                    </td>
+
+                                    <td>
+                                        <a asp-controller="Payroll"
+                                           asp-action="Details"
+                                           asp-route-id="@period.Id"
+                                           class="btn btn-sm btn-outline-primary">
+                                            View Details
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+        </div>
+    </div>
+
+</div>
