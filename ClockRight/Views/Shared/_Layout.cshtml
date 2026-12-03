@@ -28,14 +28,14 @@
                         @if (User.IsInRole("Manager"))
                         {
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="Employees" asp-action="Index">
-                                    Manage Employees
+                                <a class="nav-link text-dark" asp-controller="Scheduling" asp-action="Index">
+                                    Manage Schedule
                                 </a>
                             </li>
 
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="Shifts" asp-action="Index">
-                                    Manage Schedule
+                                <a class="nav-link text-dark" asp-controller="TimeOff" asp-action="Index">
+                                    Time-Off Requests
                                 </a>
                             </li>
                         }
@@ -44,28 +44,27 @@
                         @if (User.IsInRole("Employee"))
                         {
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="TimeEntries" asp-action="Index">
-                                    My Time Entries
+                                <a class="nav-link text-dark" asp-controller="Scheduling" asp-action="MySchedule">
+                                    My Schedule
                                 </a>
                             </li>
 
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="Shifts" asp-action="Index">
-                                    My Schedule
+                                <a class="nav-link text-dark" asp-controller="TimeOff" asp-action="Create">
+                                    Request Time Off
                                 </a>
                             </li>
                         }
 
-                        <!-- Payroll Admin navigation -->
-                        @if (User.IsInRole("PayrollAdmin"))
+                        <!-- Payroll navigation (Manager + Payroll Admin) -->
+                        @if (User.IsInRole("Manager") || User.IsInRole("PayrollAdmin"))
                         {
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="Payroll" asp-action="Index">
+                                <a class="nav-link text-dark" asp-controller="Payroll" asp-action="Index">
                                     Payroll
                                 </a>
                             </li>
                         }
-                        
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
                         </li>

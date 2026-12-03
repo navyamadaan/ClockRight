@@ -1,4 +1,5 @@
-﻿
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -8,6 +9,7 @@ using ClockRight.Services;
 
 namespace ClockRight.Controllers
 {
+    [Authorize]
     public class SchedulingController : Controller
     {
         private readonly ApplicationDbContext _context;
@@ -21,7 +23,8 @@ namespace ClockRight.Controllers
             _schedulingService = schedulingService;
         }
 
-        // Display weekly schedules
+        // Display weekly schedules (Manager)
+        [Authorize(Roles = "Manager")]
         public async Task<IActionResult> Index()
         {
             var shifts = await _context.Shifts
@@ -34,8 +37,9 @@ namespace ClockRight.Controllers
             return View(shifts);
         }
 
-        // GET: Display employee assignment form
+        // GET: Display employee assignment form (Manager)
         [HttpGet]
+        [Authorize(Roles = "Manager")]
         public async Task<IActionResult> Assign(int shiftId)
         {
             var shift = await _context.Shifts
@@ -56,9 +60,10 @@ namespace ClockRight.Controllers
             return View(shift);
         }
 
-        // POST: Assign employee with conflict and rest validation
+        // POST: Assign employee with all scheduling rules (Manager)
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Manager")]
         public async Task<IActionResult> Assign(
             int shiftId, int employeeId)
         {
@@ -83,6 +88,35 @@ namespace ClockRight.Controllers
             {
                 TempData["Error"] =
                     "Employee is already assigned to this shift.";
+
+                return RedirectToAction(
+                    nameof(Assign), new { shiftId });
+            }
+
+            // Capacity: shift already has the staff it needs
+            int assignedCount = await _context.ShiftAssignments
+                .CountAsync(a => a.ShiftId == shiftId);
+
+            if (assignedCount >= shift.RequiredStaff)
+            {
+                TempData["Error"] =
+                    $"This shift is already fully staffed " +
+                    $"({assignedCount}/{shift.RequiredStaff}).";
+
+                return RedirectToAction(
+                    nameof(Assign), new { shiftId });
+            }
+
+            // Qualification: employee must be qualified for the shift's position
+            bool isQualified = await _context.Qualifications
+                .AnyAsync(q =>
+                    q.EmployeeId == employeeId &&
+                    q.PositionId == shift.PositionId);
+
+            if (!isQualified)
+            {
+                TempData["Error"] =
+                    "This employee is not qualified for this position.";
 
                 return RedirectToAction(
                     nameof(Assign), new { shiftId });
@@ -143,7 +177,6 @@ namespace ClockRight.Controllers
                     nameof(Assign), new { shiftId });
             }
 
-
             // Save the assignment
             var assignment = new ShiftAssignment
             {
@@ -159,6 +192,33 @@ namespace ClockRight.Controllers
                 "Employee assigned successfully!";
 
             return RedirectToAction(nameof(Index));
+        }
+
+        // GET: The logged-in employee's own shifts (Employee)
+        [Authorize(Roles = "Employee")]
+        public async Task<IActionResult> MySchedule()
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            var employee = await _context.Employees
+                .FirstOrDefaultAsync(e => e.UserId == userId);
+
+            if (employee == null)
+            {
+                ViewBag.Message =
+                    "Your login is not linked to an employee record yet. Please contact your manager.";
+                return View(new List<Shift>());
+            }
+
+            var shifts = await _context.Shifts
+                .Include(s => s.Position)
+                .Where(s => s.Assignments.Any(a => a.EmployeeId == employee.Id))
+                .OrderBy(s => s.StartTime)
+                .ToListAsync();
+
+            ViewBag.EmployeeName = employee.FullName;
+
+            return View(shifts);
         }
     }
 }

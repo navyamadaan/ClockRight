@@ -1,5 +1,6 @@
 using ClockRight.Data;
 using ClockRight.Models.ViewModels;
+using ClockRight.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -10,10 +11,14 @@ namespace ClockRight.Controllers;
 public class PayrollController : Controller
 {
     private readonly ApplicationDbContext _context;
+    private readonly PayrollService _payrollService;
 
-    public PayrollController(ApplicationDbContext context)
+    public PayrollController(
+        ApplicationDbContext context,
+        PayrollService payrollService)
     {
         _context = context;
+        _payrollService = payrollService;
     }
 
     // GET: /Payroll/Index
@@ -65,5 +70,26 @@ public class PayrollController : Controller
         };
 
         return View(model);
+    }
+    
+    
+    // POST: /Payroll/Process/1  – process a pay period from the web page
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Process(int id)
+    {
+        try
+        {
+            var results = await _payrollService.ProcessPayPeriodAsync(id);
+
+            TempData["Success"] =
+                $"Pay period processed: {results.Count} pay stub(s) generated.";
+        }
+        catch (InvalidOperationException ex)
+        {
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Index));
     }
 }

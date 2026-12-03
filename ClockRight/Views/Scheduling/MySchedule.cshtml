@@ -1,0 +1,51 @@
+@model IEnumerable<ClockRight.Models.Shift>
+
+@{
+    ViewData["Title"] = "My Schedule";
+}
+
+<div class="container mt-4">
+
+    <h2>My Schedule</h2>
+
+    @if (ViewBag.Message != null)
+    {
+        <div class="alert alert-warning">@ViewBag.Message</div>
+    }
+    else if (!Model.Any())
+    {
+        <div class="alert alert-info">You have no scheduled shifts.</div>
+    }
+    else
+    {
+        <p class="text-muted">
+            Shifts for @ViewBag.EmployeeName –
+            @Model.Sum(s => s.Hours).ToString("0.#") scheduled hours in total
+        </p>
+
+        <table class="table table-bordered table-striped">
+            <thead class="table-dark">
+            <tr>
+                <th>Date</th>
+                <th>Start</th>
+                <th>End</th>
+                <th>Position</th>
+                <th>Hours</th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var shift in Model)
+            {
+                <tr>
+                    <td>@shift.StartTime.ToString("ddd, MMM dd, yyyy")</td>
+                    <td>@shift.StartTime.ToString("hh:mm tt")</td>
+                    <td>@shift.EndTime.ToString("hh:mm tt")</td>
+                    <td>@(shift.Position?.Name ?? "Unknown")</td>
+                    <td>@shift.Hours.ToString("0.#")</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+
+</div>
