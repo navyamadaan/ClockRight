@@ -24,5 +24,27 @@ namespace ClockRight.Services
                     a.Shift.StartTime < newShift.EndTime &&
                     a.Shift.EndTime > newShift.StartTime);
         }
+
+        public async Task<bool> HasInsufficientRestAsync(
+            int employeeId, Shift newShift)
+        {
+            const int minimumRestHours = 8;
+
+            return await _context.ShiftAssignments
+                .AnyAsync(a =>
+                    a.EmployeeId == employeeId &&
+                    a.ShiftId != newShift.Id &&
+                    (
+                        (a.Shift.EndTime <= newShift.StartTime &&
+                         a.Shift.EndTime >
+                            newShift.StartTime.AddHours(-minimumRestHours))
+                        ||
+                        (a.Shift.StartTime >= newShift.EndTime &&
+                         a.Shift.StartTime <
+                            newShift.EndTime.AddHours(minimumRestHours))
+                    ));
+        }
+
+
     }
 }
