@@ -1,8 +1,88 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Home";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="container mt-4">
+
+    <div class="text-center mb-5">
+        <h1 class="display-5">ClockRight</h1>
+        <p class="lead text-muted">
+            Workforce scheduling and payroll for shift-based businesses.
+        </p>
+    </div>
+
+    @if (!(User.Identity?.IsAuthenticated ?? false))
+    {
+        <div class="text-center">
+            <a class="btn btn-primary btn-lg" asp-area="Identity" asp-page="/Account/Login">
+                Log in to get started
+            </a>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+
+            @if (User.IsInRole("Manager"))
+            {
+                <div class="col-md-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body">
+                            <h5 class="card-title">Manage Schedule</h5>
+                            <p class="card-text text-muted">View the weekly schedule and assign employees to shifts.</p>
+                            <a class="btn btn-primary" asp-controller="Scheduling" asp-action="Index">Open</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body">
+                            <h5 class="card-title">Time-Off Requests</h5>
+                            <p class="card-text text-muted">Approve or deny employee time-off requests.</p>
+                            <a class="btn btn-primary" asp-controller="TimeOff" asp-action="Index">Open</a>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            @if (User.IsInRole("Employee"))
+            {
+                <div class="col-md-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body">
+                            <h5 class="card-title">My Schedule</h5>
+                            <p class="card-text text-muted">See the shifts you are scheduled to work.</p>
+                            <a class="btn btn-primary" asp-controller="Scheduling" asp-action="MySchedule">Open</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body">
+                            <h5 class="card-title">Request Time Off</h5>
+                            <p class="card-text text-muted">Submit a time-off request for manager approval.</p>
+                            <a class="btn btn-primary" asp-controller="TimeOff" asp-action="Create">Open</a>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            @if (User.IsInRole("Manager") || User.IsInRole("PayrollAdmin"))
+            {
+                <div class="col-md-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body">
+                            <h5 class="card-title">Payroll</h5>
+                            <p class="card-text text-muted">Process pay periods and view pay stubs with overtime.</p>
+                            <a class="btn btn-primary" asp-controller="Payroll" asp-action="Index">Open</a>
+                        </div>
+                    </div>
+                </div>
+            }
+
+        </div>
+    }
+
 </div>
