@@ -41,7 +41,18 @@ public sealed class TimeClockController(ApplicationDbContext db) : Controller
         {
             selectedEmployeeId = employeeId ?? employees.FirstOrDefault()?.Id ?? 0;
         }
-
+        
+        var allEntries = User.IsInRole("Manager") 
+            ? await db.TimeEntries
+                .AsNoTracking()
+                .Include(t => t.Employee)
+                .Include(t => t.Shift)
+                .ThenInclude(s => s!.Position)
+                .OrderByDescending(t => t.ClockIn)
+                .ToListAsync(cancellationToken)
+            : new List<TimeEntry>();
+        
+        
         var selectedEmployee = employees.FirstOrDefault(e => e.Id == selectedEmployeeId);
 
         var openEntry = await db.TimeEntries
@@ -83,9 +94,24 @@ public sealed class TimeClockController(ApplicationDbContext db) : Controller
         ViewBag.OpenEntry = openEntry;
         ViewBag.AssignedShifts = assignedShifts;
         ViewBag.RecentEntries = recentEntries;
-       // ViewBag.AllEntries = allEntries;
+        ViewBag.AllEntries = allEntries;
 
         return View();
+    }
+    
+    [HttpGet]
+    [Authorize(Roles = "Manager")]
+    public async Task<IActionResult> AllTimeEntries(CancellationToken cancellationToken)
+    {
+        var allEntries = await db.TimeEntries
+            .AsNoTracking()
+            .Include(t => t.Employee)
+            .Include(t => t.Shift)
+            .ThenInclude(s => s!.Position)
+            .OrderByDescending(t => t.ClockIn)
+            .ToListAsync(cancellationToken);
+
+        return View(allEntries);
     }
 
     [HttpPost]

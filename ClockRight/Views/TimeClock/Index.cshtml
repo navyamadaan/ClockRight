@@ -20,8 +20,9 @@
         .ThenByDescending(s => ToUtc(s.EndTime))
         .ToList();
     var recentEntries = ViewBag.RecentEntries as List<TimeEntry> ?? new List<TimeEntry>();
-    var isManager = User.IsInRole("Manager");
     var nowUtc = DateTime.UtcNow;
+    var allEntries = ViewBag.AllEntries as List<TimeEntry> ?? new List<TimeEntry>();
+    var isManager = User.IsInRole("Manager");
 }
 
 <div class="container mt-4">
@@ -37,17 +38,17 @@
 
     @if (TempData["Success"] is string successMsg)
     {
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        @successMsg
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @successMsg
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
     }
     @if (TempData["Error"] is string errorMsg)
     {
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        @errorMsg
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @errorMsg
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
     }
 
     <!-- Clock-In / Clock-Out Action Card -->
@@ -55,37 +56,37 @@
         <div class="card-body">
             @if (isManager && employees.Count > 0)
             {
-            <form method="get" asp-action="Index" class="row g-2 align-items-end mb-3">
-                <div class="col-md-6">
-                    <label for="employeeId" class="form-label fw-semibold">Select Employee</label>
-                    <select id="employeeId" name="employeeId" class="form-select" onchange="this.form.submit()">
-                        @foreach (var emp in employees)
-                        {
-                        <option value="@emp.Id" selected="@(emp.Id == selectedEmployeeId)">
-                            @emp.FullName (@emp.Email)
-                        </option>
-                        }
-                    </select>
-                </div>
-            </form>
+                <form method="get" asp-action="Index" class="row g-2 align-items-end mb-3">
+                    <div class="col-md-6">
+                        <label for="employeeId" class="form-label fw-semibold">Select Employee</label>
+                        <select id="employeeId" name="employeeId" class="form-select" onchange="this.form.submit()">
+                            @foreach (var emp in employees)
+                            {
+                                <option value="@emp.Id" selected="@(emp.Id == selectedEmployeeId)">
+                                    @emp.FullName (@emp.Email)
+                                </option>
+                            }
+                        </select>
+                    </div>
+                </form>
             }
 
             <div class="d-flex flex-wrap justify-content-between align-items-center bg-light border rounded p-3">
                 <div>
                     @if (openEntry is not null)
                     {
-                    <span class="badge bg-success me-2">Clocked In</span>
-                    <span>
+                        <span class="badge bg-success me-2">Clocked In</span>
+                        <span>
                             Since <strong>@openEntry.ClockIn.ToString("yyyy-MM-dd HH:mm") UTC</strong>
-                        @if (openEntry.Shift is not null)
-                        {
-                        <span>— Shift #@openEntry.ShiftId (@(openEntry.Shift.Position?.Name ?? "Shift"))</span>
-                        }
+                            @if (openEntry.Shift is not null)
+                            {
+                                <span>— Shift #@openEntry.ShiftId (@(openEntry.Shift.Position?.Name ?? "Shift"))</span>
+                            }
                         </span>
                     }
                     else
                     {
-                    <span class="text-muted">Status: <strong>Clocked Out</strong></span>
+                        <span class="text-muted">Status: <strong>Clocked Out</strong></span>
                     }
                 </div>
 
@@ -169,40 +170,40 @@
         <h4 class="mb-3">Recent Time Entries</h4>
         @if (recentEntries.Count == 0)
         {
-        <p class="text-muted">No time entries recorded yet.</p>
+            <p class="text-muted">No time entries recorded yet.</p>
         }
         else
         {
-        <div class="table-responsive">
-            <table class="table table-striped table-bordered align-middle">
-                <thead class="table-dark">
-                <tr>
-                    <th>Entry #</th>
-                    <th>Shift</th>
-                    <th>Position</th>
-                    <th>Clock In (UTC)</th>
-                    <th>Clock Out (UTC)</th>
-                    <th>Hours</th>
-                </tr>
-                </thead>
-                <tbody>
-                @foreach (var t in recentEntries)
-                {
-                var hrs = t.ClockOut.HasValue
-                ? Math.Round((t.ClockOut.Value - t.ClockIn).TotalHours, 2).ToString("0.00")
-                : "In Progress";
-                <tr>
-                    <td>#@t.Id</td>
-                    <td>@(t.ShiftId.HasValue ? $"#{t.ShiftId}" : "—")</td>
-                    <td>@(t.Shift?.Position?.Name ?? "Unassigned")</td>
-                    <td>@t.ClockIn.ToString("yyyy-MM-dd HH:mm")</td>
-                    <td>@(t.ClockOut?.ToString("yyyy-MM-dd HH:mm") ?? "—")</td>
-                    <td>@hrs</td>
-                </tr>
-                }
-                </tbody>
-            </table>
-        </div>
+            <div class="table-responsive">
+                <table class="table table-striped table-bordered align-middle">
+                    <thead class="table-dark">
+                    <tr>
+                        <th>Entry #</th>
+                        <th>Shift</th>
+                        <th>Position</th>
+                        <th>Clock In (UTC)</th>
+                        <th>Clock Out (UTC)</th>
+                        <th>Hours</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var t in recentEntries)
+                    {
+                        var hrs = t.ClockOut.HasValue
+                            ? Math.Round((t.ClockOut.Value - t.ClockIn).TotalHours, 2).ToString("0.00")
+                            : "In Progress";
+                        <tr>
+                            <td>#@t.Id</td>
+                            <td>@(t.ShiftId.HasValue ? $"#{t.ShiftId}" : "—")</td>
+                            <td>@(t.Shift?.Position?.Name ?? "Unassigned")</td>
+                            <td>@t.ClockIn.ToString("yyyy-MM-dd HH:mm")</td>
+                            <td>@(t.ClockOut?.ToString("yyyy-MM-dd HH:mm") ?? "—")</td>
+                            <td>@hrs</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
         }
     </div>
 </div>
