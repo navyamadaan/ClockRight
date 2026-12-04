@@ -4,7 +4,7 @@ using ClockRight.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace ClockRight.Controllers;
+namespace ClockRight.Controllers.Api;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -12,7 +12,7 @@ namespace ClockRight.Controllers;
 public sealed class TimeEntriesController(ApplicationDbContext db) : ControllerBase
 {
     private const int EarlyClockInGraceMinutes = 15;
-    private const int LateClockInGraceMinutes = 10;
+    private const int MaxEmployeesPerShift = 1;
 
     [HttpGet]
     [ProducesResponseType(typeof(IEnumerable<TimeEntryResponse>), StatusCodes.Status200OK)]
@@ -71,6 +71,28 @@ public sealed class TimeEntriesController(ApplicationDbContext db) : ControllerB
             });
         }
 
+        var now = DateTime.UtcNow;
+        var today = DateOnly.FromDateTime(now);
+
+        var hasApprovedTimeOff = await db.TimeOffRequests
+            .AsNoTracking()
+            .AnyAsync(
+                r => r.EmployeeId == employee.Id
+                    && r.Status == RequestStatus.Approved
+                    && r.StartDate <= today
+                    && r.EndDate >= today,
+                cancellationToken);
+
+        if (hasApprovedTimeOff)
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Approved time off",
+                Detail = $"Employee {employee.FullName} has approved time off for {today:yyyy-MM-dd} and cannot clock in.",
+                Status = StatusCodes.Status400BadRequest
+            });
+        }
+
         var hasOpenEntry = await db.TimeEntries
             .AnyAsync(t => t.EmployeeId == request.EmployeeId && t.ClockOut == null, cancellationToken);
 
@@ -84,84 +106,115 @@ public sealed class TimeEntriesController(ApplicationDbContext db) : ControllerB
             });
         }
 
-        var now = DateTime.UtcNow;
-        Shift? shift = null;
+        var earliestStart = now.AddMinutes(EarlyClockInGraceMinutes);
 
-        if (request.ShiftId.HasValue)
+        // Look up shifts assigned to this employee that have not already ended
+        // and are within the allowed early clock-in window
+        var assignedShifts = await db.ShiftAssignments
+            .AsNoTracking()
+            .Where(sa => sa.EmployeeId == employee.Id)
+            .Include(sa => sa.Shift)
+                .ThenInclude(s => s.Position)
+            .Select(sa => sa.Shift)
+            .ToListAsync(cancellationToken);
+
+        // Filter out past shifts (where EndTime <= now)
+        var activeOrUpcomingShifts = assignedShifts
+            .Where(s =>
+            {
+                var startUtc = NormalizeToUtc(s.StartTime);
+                var endUtc = NormalizeToUtc(s.EndTime);
+                return endUtc > now && startUtc <= earliestStart;
+            })
+            .ToList();
+
+        if (activeOrUpcomingShifts.Count == 0)
         {
-            shift = await db.Shifts
-                .Include(s => s.Position)
-                .Include(s => s.Assignments)
-                .AsNoTracking()
-                .FirstOrDefaultAsync(s => s.Id == request.ShiftId.Value, cancellationToken);
-
-            if (shift is null)
+            return BadRequest(new ProblemDetails
             {
-                return NotFound(new ProblemDetails
-                {
-                    Title = "Shift not found",
-                    Detail = $"No shift found with ID {request.ShiftId.Value}.",
-                    Status = StatusCodes.Status404NotFound
-                });
-            }
+                Title = "No eligible shift found",
+                Detail = $"Employee {employee.FullName} has no current or upcoming shift eligible for clock-in (past shifts cannot be clocked into).",
+                Status = StatusCodes.Status400BadRequest
+            });
+        }
 
-            if (shift.Assignments.Count > 0 &&
-                !shift.Assignments.Any(a => a.EmployeeId == employee.Id))
+        if (activeOrUpcomingShifts.Count > 1)
+        {
+            return Conflict(new ProblemDetails
             {
-                return BadRequest(new ProblemDetails
-                {
-                    Title = "Employee not assigned to shift",
-                    Detail = $"Employee {employee.FullName} is not scheduled on shift {shift.Id}.",
-                    Status = StatusCodes.Status400BadRequest
-                });
-            }
+                Title = "Multiple overlapping shifts",
+                Detail = $"Employee {employee.FullName} has more than one shift eligible at this time.",
+                Status = StatusCodes.Status409Conflict
+            });
+        }
 
-            var earliestAllowed = shift.StartTime.AddMinutes(-EarlyClockInGraceMinutes);
-            if (now < earliestAllowed)
+        var shift = activeOrUpcomingShifts[0];
+        var shiftStartUtc = NormalizeToUtc(shift.StartTime);
+        var shiftEndUtc = NormalizeToUtc(shift.EndTime);
+
+        if (shiftEndUtc <= shiftStartUtc)
+        {
+            return BadRequest(new ProblemDetails
             {
-                return BadRequest(new ProblemDetails
-                {
-                    Title = "Clock-in too early",
-                    Detail = $"Clock-in is allowed no more than {EarlyClockInGraceMinutes} minutes before shift start ({earliestAllowed:u}).",
-                    Status = StatusCodes.Status400BadRequest
-                });
-            }
+                Title = "Invalid shift schedule",
+                Detail = $"Shift {shift.Id} has an end time at or before its start time.",
+                Status = StatusCodes.Status400BadRequest
+            });
+        }
 
-            if (now > shift.EndTime)
+        if (shiftEndUtc <= now)
+        {
+            return BadRequest(new ProblemDetails
             {
-                return BadRequest(new ProblemDetails
-                {
-                    Title = "Shift already ended",
-                    Detail = $"Cannot clock in after shift end time ({shift.EndTime:u}).",
-                    Status = StatusCodes.Status400BadRequest
-                });
-            }
+                Title = "Shift already ended",
+                Detail = $"Cannot clock in to past shift {shift.Id} (ended at {shiftEndUtc:u}).",
+                Status = StatusCodes.Status400BadRequest
+            });
+        }
 
-            var activeShiftClockIns = await db.TimeEntries
-                .CountAsync(
-                    t => t.ShiftId == shift.Id && t.ClockOut == null,
-                    cancellationToken);
+        // Enforce no more than one employee per shift (and respect RequiredStaff)
+        var maxAllowedForShift = Math.Min(MaxEmployeesPerShift, Math.Max(1, shift.RequiredStaff));
 
-            if (activeShiftClockIns >= shift.RequiredStaff)
+        var distinctAssignedCount = await db.ShiftAssignments
+            .AsNoTracking()
+            .Where(sa => sa.ShiftId == shift.Id)
+            .Select(sa => sa.EmployeeId)
+            .Distinct()
+            .CountAsync(cancellationToken);
+
+        var distinctClockedInCount = await db.TimeEntries
+            .AsNoTracking()
+            .Where(t => t.ShiftId == shift.Id && t.ClockOut == null)
+            .Select(t => t.EmployeeId)
+            .Distinct()
+            .CountAsync(cancellationToken);
+
+        var alreadyAssignedThisEmployee = await db.ShiftAssignments
+            .AsNoTracking()
+            .AnyAsync(sa => sa.ShiftId == shift.Id && sa.EmployeeId == employee.Id, cancellationToken);
+
+        var alreadyClockedInThisEmployee = await db.TimeEntries
+            .AsNoTracking()
+            .AnyAsync(t => t.ShiftId == shift.Id && t.EmployeeId == employee.Id && t.ClockOut == null, cancellationToken);
+
+        var projectedStaffCount = Math.Max(distinctAssignedCount, distinctClockedInCount)
+            + ((!alreadyAssignedThisEmployee && !alreadyClockedInThisEmployee) ? 1 : 0);
+
+        if (projectedStaffCount > maxAllowedForShift)
+        {
+            var roleName = shift.Position?.Name ?? $"Position #{shift.PositionId}";
+            return Conflict(new ProblemDetails
             {
-                var roleName = shift.Position?.Name ?? $"Position #{shift.PositionId}";
-                return Conflict(new ProblemDetails
-                {
-                    Title = "Role capacity reached for shift",
-                    Detail = $"Shift {shift.Id} ({roleName}) already has {activeShiftClockIns} of {shift.RequiredStaff} required staff clocked in.",
-                    Status = StatusCodes.Status409Conflict
-                });
-            }
-
-            var lateThreshold = shift.StartTime.AddMinutes(LateClockInGraceMinutes);
-            var isLate = now > lateThreshold;
-            _ = isLate;
+                Title = "Shift staff limit reached",
+                Detail = $"Shift {shift.Id} ({roleName}) cannot have more than {maxAllowedForShift} employee(s).",
+                Status = StatusCodes.Status409Conflict
+            });
         }
 
         var entry = new TimeEntry
         {
             EmployeeId = employee.Id,
-            ShiftId = request.ShiftId,
+            ShiftId = shift.Id,
             ClockIn = now,
             ClockOut = null
         };
@@ -213,7 +266,8 @@ public sealed class TimeEntriesController(ApplicationDbContext db) : ControllerB
         }
 
         var now = DateTime.UtcNow;
-        openEntry.ClockOut = now < openEntry.ClockIn ? openEntry.ClockIn : now;
+        var clockInUtc = NormalizeToUtc(openEntry.ClockIn);
+        openEntry.ClockOut = now < clockInUtc ? clockInUtc : now;
 
         await db.SaveChangesAsync(cancellationToken);
 
@@ -221,12 +275,22 @@ public sealed class TimeEntriesController(ApplicationDbContext db) : ControllerB
         return Ok(MapToResponse(openEntry));
     }
 
+    private static DateTime NormalizeToUtc(DateTime value) =>
+        value.Kind switch
+        {
+            DateTimeKind.Utc => value,
+            DateTimeKind.Local => value.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+        };
+
     private static TimeEntryResponse MapToResponse(TimeEntry entry)
     {
         double? hoursWorked = null;
         if (entry.ClockOut.HasValue)
         {
-            var elapsedHours = (entry.ClockOut.Value - entry.ClockIn).TotalHours;
+            var startUtc = NormalizeToUtc(entry.ClockIn);
+            var endUtc = NormalizeToUtc(entry.ClockOut.Value);
+            var elapsedHours = (endUtc - startUtc).TotalHours;
             hoursWorked = Math.Round(Math.Max(0, elapsedHours), 2);
         }
 
