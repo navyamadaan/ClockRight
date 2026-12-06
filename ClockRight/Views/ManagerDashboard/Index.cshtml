@@ -1,0 +1,89 @@
+@model ClockRight.Models.ViewModels.ManagerDashboardViewModel
+
+@{
+    ViewData["Title"] = "Manager Dashboard";
+}
+
+<div class="container mt-4">
+
+    <div class="mb-4">
+        <h1 class="fw-bold">Manager Dashboard</h1>
+        <p class="text-muted">
+            Overview of employees, upcoming shifts, and time-off requests.
+        </p>
+    </div>
+
+    <div class="row g-4">
+
+        <!-- Total Employees -->
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body p-4">
+                    <h5 class="text-muted">Total Employees</h5>
+
+                    <h2 class="display-5 fw-bold text-primary">
+                        @Model.TotalEmployees
+                    </h2>
+
+                    <p class="text-muted mb-3">
+                        Active employees in ClockRight
+                    </p>
+
+                    <a asp-controller="Scheduling"
+                       asp-action="Index"
+                       class="btn btn-outline-primary">
+                        Manage Schedule
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Upcoming Shifts -->
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body p-4">
+                    <h5 class="text-muted">Upcoming Shifts</h5>
+
+                    <h2 class="display-5 fw-bold text-success">
+                        @Model.UpcomingShifts
+                    </h2>
+
+                    <p class="text-muted mb-3">
+                        Shifts scheduled from now onward
+                    </p>
+
+                    <a asp-controller="Scheduling"
+                       asp-action="Index"
+                       class="btn btn-outline-success">
+                        View Schedule
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pending Time-Off Requests -->
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body p-4">
+                    <h5 class="text-muted">Pending Time-Off Requests</h5>
+
+                    <h2 class="display-5 fw-bold text-warning">
+                        @Model.PendingTimeOffRequests
+                    </h2>
+
+                    <p class="text-muted mb-3">
+                        Requests awaiting manager approval
+                    </p>
+
+                    <a asp-controller="TimeOff"
+                       asp-action="Index"
+                       class="btn btn-outline-warning">
+                        Review Requests
+                    </a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+</div>
