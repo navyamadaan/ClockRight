@@ -22,12 +22,10 @@ namespace ClockRight.Services
                 .AnyAsync(a =>
                     a.EmployeeId == employeeId &&
                     a.ShiftId != newShift.Id &&
-                    a.Shift != null &&
-                    a.Shift.StartTime < newShift.EndTime &&
-                    a.Shift.EndTime > newShift.StartTime);
+                    a.Shift!.StartTime < newShift.EndTime &&
+                    a.Shift!.EndTime > newShift.StartTime);
         }
 
-        // Check if employee has less than 8 hours of rest
         public async Task<bool> HasInsufficientRestAsync(
             int employeeId, Shift newShift)
         {
