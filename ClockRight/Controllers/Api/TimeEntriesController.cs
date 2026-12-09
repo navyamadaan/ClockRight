@@ -1,12 +1,14 @@
 using ClockRight.Data;
 using ClockRight.DTOs;
 using ClockRight.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClockRight.Controllers.Api;
 
 [ApiController]
+[Authorize]
 [Route("api/[controller]")]
 [Produces("application/json")]
 public sealed class TimeEntriesController(ApplicationDbContext db) : ControllerBase
@@ -114,8 +116,8 @@ public sealed class TimeEntriesController(ApplicationDbContext db) : ControllerB
             .AsNoTracking()
             .Where(sa => sa.EmployeeId == employee.Id)
             .Include(sa => sa.Shift)
-                .ThenInclude(s => s.Position)
-            .Select(sa => sa.Shift)
+                .ThenInclude(s => s!.Position)
+            .Select(sa => sa.Shift!)
             .ToListAsync(cancellationToken);
 
         // Filter out past shifts (where EndTime <= now)
@@ -280,7 +282,7 @@ public sealed class TimeEntriesController(ApplicationDbContext db) : ControllerB
         {
             DateTimeKind.Utc => value,
             DateTimeKind.Local => value.ToUniversalTime(),
-            _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+            _ => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(value, DateTimeKind.Unspecified))
         };
 
     private static TimeEntryResponse MapToResponse(TimeEntry entry)

@@ -1,11 +1,13 @@
 using ClockRight.Data;
 using ClockRight.DTOs;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClockRight.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/[controller]")]
 [Produces("application/json")]
 public sealed class ShiftsController(ApplicationDbContext db) : ControllerBase
@@ -52,8 +54,8 @@ public sealed class ShiftsController(ApplicationDbContext db) : ControllerBase
             .Where(sa => sa.EmployeeId == employeeId.Value)
             .Include(sa => sa.Employee)
             .Include(sa => sa.Shift)
-                .ThenInclude(s => s.Position)
-            .OrderBy(sa => sa.Shift.StartTime)
+                .ThenInclude(s => s!.Position)
+            .OrderBy(sa => sa.Shift!.StartTime)
             .ToListAsync(cancellationToken);
 
         // Map assignments into EmployeeShiftResponse DTOs
