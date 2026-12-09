@@ -1,5 +1,4 @@
-﻿
-using ClockRight.Data;
+﻿using ClockRight.Data;
 using ClockRight.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,6 +25,7 @@ namespace ClockRight.Services
                     a.Shift!.EndTime > newShift.StartTime);
         }
 
+        // Check for less than 8 hours of rest between shifts
         public async Task<bool> HasInsufficientRestAsync(
             int employeeId, Shift newShift)
         {
@@ -35,15 +35,14 @@ namespace ClockRight.Services
                 .AnyAsync(a =>
                     a.EmployeeId == employeeId &&
                     a.ShiftId != newShift.Id &&
-                    a.Shift != null &&
                     (
-                        (a.Shift.EndTime <= newShift.StartTime &&
-                         a.Shift.EndTime >
-                            newShift.StartTime.AddHours(-minimumRestHours))
+                        (a.Shift!.EndTime <= newShift.StartTime &&
+                         a.Shift!.EndTime >
+                         newShift.StartTime.AddHours(-minimumRestHours))
                         ||
-                        (a.Shift.StartTime >= newShift.EndTime &&
-                         a.Shift.StartTime <
-                            newShift.EndTime.AddHours(minimumRestHours))
+                        (a.Shift!.StartTime >= newShift.EndTime &&
+                         a.Shift!.StartTime <
+                         newShift.EndTime.AddHours(minimumRestHours))
                     ));
         }
     }

@@ -44,6 +44,12 @@ public class PayrollService
         var periodStart = payPeriod.StartDate.ToDateTime(TimeOnly.MinValue);
         var periodEnd = payPeriod.EndDate.AddDays(1)
             .ToDateTime(TimeOnly.MinValue);
+        
+        var statutoryHolidays = await _context.StatHolidays
+            .Where(h =>
+                h.Date >= payPeriod.StartDate &&
+                h.Date <= payPeriod.EndDate)
+            .ToListAsync();
 
         // Payroll must not be processed with unfinished clock entries.
         bool hasOpenEntries = await _context.TimeEntries
@@ -78,7 +84,9 @@ public class PayrollService
             decimal overtimeHours = 0;
             decimal regularPay = 0;
             decimal overtimePay = 0;
-
+            decimal holidayPay = 0m;
+            
+            
             // Split time into Monday-Sunday workweeks.
             var weekStart = periodStart.Date;
 
@@ -135,6 +143,19 @@ public class PayrollService
                 overtimePay += _calculator.CalculateOvertimePay(
                     weeklyHours, employee.HourlyRate);
 
+                foreach (var holiday in statutoryHolidays)
+                {
+                    holidayPay += await CalculateHolidayPayAsync(
+                        employee.Id,
+                        employee.HourlyRate,
+                        holiday.Date);
+                }
+
+                holidayPay = Math.Round(
+                    holidayPay,
+                    2,
+                    MidpointRounding.AwayFromZero);
+                
                 weekStart = weekEnd;
             }
 
@@ -147,7 +168,7 @@ public class PayrollService
             regularHours = Math.Round(regularHours, 2);
             overtimeHours = Math.Round(overtimeHours, 2);
 
-            decimal grossPay = regularPay + overtimePay;
+            decimal grossPay = regularPay + overtimePay + holidayPay;
 
             var result = new PayrollResultDto
             {
@@ -159,6 +180,7 @@ public class PayrollService
                 HourlyRate = employee.HourlyRate,
                 RegularPay = regularPay,
                 OvertimePay = overtimePay,
+                HolidayPay = holidayPay,
                 GrossPay = grossPay
             };
 
@@ -173,7 +195,7 @@ public class PayrollService
                 HourlyRate = employee.HourlyRate,
                 RegularPay = regularPay,
                 OvertimePay = overtimePay,
-                HolidayPay = 0m,
+                HolidayPay = holidayPay,
                 GrossPay = grossPay,
                 GeneratedAt = DateTime.UtcNow
             });
@@ -189,4 +211,81 @@ public class PayrollService
 
         return results;
     }
+    
+    private async Task<decimal> CalculateHolidayPayAsync(
+    int employeeId,
+    decimal hourlyRate,
+    DateOnly holidayDate)
+{
+    // Find Monday of the week containing the statutory holiday.
+    var holidayWeekStart = holidayDate.ToDateTime(TimeOnly.MinValue);
+
+    int daysSinceMonday =
+        ((int)holidayWeekStart.DayOfWeek + 6) % 7;
+
+    holidayWeekStart = holidayWeekStart.AddDays(-daysSinceMonday);
+
+    // Four workweeks before the holiday's workweek.
+    var lookbackStart = holidayWeekStart.AddDays(-28);
+    var lookbackEnd = holidayWeekStart;
+
+    var entries = await _context.TimeEntries
+        .Where(t =>
+            t.EmployeeId == employeeId &&
+            t.ClockOut != null &&
+            t.ClockIn < lookbackEnd &&
+            t.ClockOut > lookbackStart)
+        .ToListAsync();
+
+    decimal totalRegularWages = 0m;
+
+    // Calculate regular wages week by week.
+    for (var weekStart = lookbackStart;
+         weekStart < lookbackEnd;
+         weekStart = weekStart.AddDays(7))
+    {
+        var weekEnd = weekStart.AddDays(7);
+
+        decimal weeklyHours = 0m;
+
+        foreach (var entry in entries)
+        {
+            var overlapStart = new[]
+            {
+                entry.ClockIn,
+                weekStart,
+                lookbackStart
+            }.Max();
+
+            var overlapEnd = new[]
+            {
+                entry.ClockOut!.Value,
+                weekEnd,
+                lookbackEnd
+            }.Min();
+
+            if (overlapEnd > overlapStart)
+            {
+                weeklyHours += (decimal)(
+                    overlapEnd - overlapStart).TotalHours;
+            }
+        }
+
+        weeklyHours = Math.Round(
+            weeklyHours,
+            2,
+            MidpointRounding.AwayFromZero);
+
+        // Ontario regular wages exclude overtime wages.
+        decimal regularHours = Math.Min(weeklyHours, 44m);
+
+        totalRegularWages += regularHours * hourlyRate;
+    }
+
+    // Simplified formula: regular wages / 20.
+    return Math.Round(
+        totalRegularWages / 20m,
+        2,
+        MidpointRounding.AwayFromZero);
+}
 }
