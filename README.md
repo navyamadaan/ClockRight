@@ -32,3 +32,11 @@ ASP.NET Core MVC 8, ASP.NET Core Web API, Entity Framework Core, SQL Server / Lo
 - Statutory holiday pay: previous 4 weeks' wages ÷ 20
 - Shift assignment checks: qualification, capacity, double-booking, minimum 8-hour rest, approved time off
 - Clock-in blocked on approved time-off days or without an active shift
+
+## Team Contributions
+| Member | Features Built |
+|---|---|
+| **Navya Madaan** | GitHub repository and team workflow setup; database layer (11 EF Core entities, DbContext configuration, constraints, seed data, migration); integration and merging of all feature branches; scheduling security and qualification/capacity checks; role-based navigation and homepage; employee My Schedule page; payroll Process button; demo shift seeder; API security fixes; README |
+| **Shehnazpreet Singh** | ASP.NET Core Identity with Manager/Employee/PayrollAdmin roles and seeded test accounts; OvertimeCalculator (44-hour, 1.5× rule); PayrollService with pay period processing and pay stub generation; statutory holiday pay; Payroll API; Payroll pages; Manager Dashboard |
+| **Agnes John** | Scheduling module (weekly schedule view, shift assignment, double-booking check); rest-period validation; time-off requests with manager approve/deny; unit tests for scheduling rules |
+| **Estine Chidakwa** | Clock-in/clock-out Time Clock page; TimeEntries Web API (clock-in, clock-out, list); Shifts Web API; All Time Entries page |
