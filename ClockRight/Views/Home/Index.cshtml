@@ -28,6 +28,16 @@
                 <div class="col-md-4">
                     <div class="card h-100 shadow-sm">
                         <div class="card-body">
+                            <h5 class="card-title">Manager Dashboard</h5>
+                            <p class="card-text text-muted">Weekly hours per employee and scheduled labour cost.</p>
+                            <a class="btn btn-primary" asp-controller="ManagerDashboard" asp-action="Index">Open</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body">
                             <h5 class="card-title">Manage Schedule</h5>
                             <p class="card-text text-muted">View the weekly schedule and assign employees to shifts.</p>
                             <a class="btn btn-primary" asp-controller="Scheduling" asp-action="Index">Open</a>
@@ -41,6 +51,16 @@
                             <h5 class="card-title">Time-Off Requests</h5>
                             <p class="card-text text-muted">Approve or deny employee time-off requests.</p>
                             <a class="btn btn-primary" asp-controller="TimeOff" asp-action="Index">Open</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body">
+                            <h5 class="card-title">Time Clock</h5>
+                            <p class="card-text text-muted">Clock in or out for your active shift and view recent time entries.</p>
+                            <a class="btn btn-primary" asp-controller="TimeClock" asp-action="Index">Open</a>
                         </div>
                     </div>
                 </div>
@@ -67,6 +87,16 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="col-md-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body">
+                            <h5 class="card-title">Time Clock</h5>
+                            <p class="card-text text-muted">Clock in or out for your active shift and view recent time entries.</p>
+                            <a class="btn btn-primary" asp-controller="TimeClock" asp-action="Index">Open</a>
+                        </div>
+                    </div>
+                </div>
             }
 
             @if (User.IsInRole("Manager") || User.IsInRole("PayrollAdmin"))
@@ -77,6 +107,16 @@
                             <h5 class="card-title">Payroll</h5>
                             <p class="card-text text-muted">Process pay periods and view pay stubs with overtime.</p>
                             <a class="btn btn-primary" asp-controller="Payroll" asp-action="Index">Open</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body">
+                            <h5 class="card-title">All Time Entries</h5>
+                            <p class="card-text text-muted">Preview clock-in and clock-out logs, shifts, and total hours across all employees.</p>
+                            <a class="btn btn-primary" asp-controller="TimeClock" asp-action="AllTimeEntries">Open</a>
                         </div>
                     </div>
                 </div>

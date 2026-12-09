@@ -1,0 +1,66 @@
+@using ClockRight.Models
+@model List<TimeEntry>
+@functions {
+    private static DateTime ToUtc(DateTime value) =>
+        value.Kind switch
+        {
+            DateTimeKind.Utc => value,
+            DateTimeKind.Local => value.ToUniversalTime(),
+            _ => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(value, DateTimeKind.Unspecified))
+        };
+}
+@{
+    ViewData["Title"] = "All Time Entries";
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="mb-1">All Time Entries</h1>
+            <p class="text-muted mb-0">Clock-in and clock-out records across all employees (UTC).</p>
+        </div>
+        <a class="btn btn-outline-secondary" asp-controller="TimeClock" asp-action="Index">Back to Time Clock</a>
+    </div>
+
+    @if (Model.Count == 0)
+    {
+        <p class="text-muted">No time entries found across employees.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped table-bordered align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Entry #</th>
+                        <th>Employee</th>
+                        <th>Shift</th>
+                        <th>Position</th>
+                        <th>Clock In (UTC)</th>
+                        <th>Clock Out (UTC)</th>
+                        <th>Hours</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in Model)
+                    {
+                        var inUtc = ToUtc(t.ClockIn);
+                        var outUtc = t.ClockOut.HasValue ? ToUtc(t.ClockOut.Value) : (DateTime?)null;
+                        var hrs = outUtc.HasValue
+                            ? Math.Round((outUtc.Value - inUtc).TotalHours, 2).ToString("0.00")
+                            : "In Progress";
+                        <tr>
+                            <td>#@t.Id</td>
+                            <td>@(t.Employee?.FullName ?? $"Employee #{t.EmployeeId}")</td>
+                            <td>@(t.ShiftId.HasValue ? $"#{t.ShiftId}" : "—")</td>
+                            <td>@(t.Shift?.Position?.Name ?? "Unassigned")</td>
+                            <td>@inUtc.ToString("yyyy-MM-dd HH:mm")</td>
+                            <td>@(outUtc?.ToString("yyyy-MM-dd HH:mm") ?? "—")</td>
+                            <td>@hrs</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
