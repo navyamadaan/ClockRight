@@ -66,6 +66,7 @@ if (app.Environment.IsDevelopment())
     using var scope = app.Services.CreateScope();
 
     await IdentitySeeder.SeedAsync(scope.ServiceProvider);
+    await DemoShiftSeeder.SeedAsync(scope.ServiceProvider);
 }
 
 // Configure the HTTP request pipeline.

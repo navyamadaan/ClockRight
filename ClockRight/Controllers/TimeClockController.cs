@@ -39,7 +39,7 @@ public sealed class TimeClockController(ApplicationDbContext db) : Controller
         }
         else
         {
-            selectedEmployeeId = employeeId ?? employees.FirstOrDefault()?.Id ?? 0;
+            selectedEmployeeId = 0;
         }
         
         var allEntries = User.IsInRole("Manager") 
@@ -67,8 +67,8 @@ public sealed class TimeClockController(ApplicationDbContext db) : Controller
             .AsNoTracking()
             .Where(sa => sa.EmployeeId == selectedEmployeeId)
             .Include(sa => sa.Shift)
-            .ThenInclude(s => s.Position)
-            .Select(sa => sa.Shift)
+            .ThenInclude(s => s!.Position)
+            .Select(sa => sa.Shift!)
             .ToListAsync(cancellationToken);
 
         var assignedShifts = rawAssignedShifts
@@ -100,7 +100,7 @@ public sealed class TimeClockController(ApplicationDbContext db) : Controller
     }
     
     [HttpGet]
-    [Authorize(Roles = "Manager")]
+    [Authorize(Roles = "Manager,PayrollAdmin")]
     public async Task<IActionResult> AllTimeEntries(CancellationToken cancellationToken)
     {
         var allEntries = await db.TimeEntries
@@ -118,6 +118,14 @@ public sealed class TimeClockController(ApplicationDbContext db) : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ClockIn(int employeeId, CancellationToken cancellationToken)
     {
+        var allowedEmployeeId = await ResolveEmployeeIdAsync(employeeId, cancellationToken);
+        if (allowedEmployeeId is null)
+        {
+            TempData["Error"] = "Your login is not linked to an employee record.";
+            return RedirectToAction(nameof(Index));
+        }
+        employeeId = allowedEmployeeId.Value;
+        
         var employee = await db.Employees
             .FirstOrDefaultAsync(e => e.Id == employeeId, cancellationToken);
 
@@ -160,8 +168,8 @@ public sealed class TimeClockController(ApplicationDbContext db) : Controller
             .AsNoTracking()
             .Where(sa => sa.EmployeeId == employee.Id)
             .Include(sa => sa.Shift)
-                .ThenInclude(s => s.Position)
-            .Select(sa => sa.Shift)
+                .ThenInclude(s => s!.Position)
+            .Select(sa => sa.Shift!)
             .ToListAsync(cancellationToken);
 
         var eligibleShifts = assignedShifts
@@ -218,6 +226,14 @@ public sealed class TimeClockController(ApplicationDbContext db) : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ClockOut(int employeeId, CancellationToken cancellationToken)
     {
+        var allowedEmployeeId = await ResolveEmployeeIdAsync(employeeId, cancellationToken);
+        if (allowedEmployeeId is null)
+        {
+            TempData["Error"] = "Your login is not linked to an employee record.";
+            return RedirectToAction(nameof(Index));
+        }
+        employeeId = allowedEmployeeId.Value;
+        
         var employee = await db.Employees
             .FirstOrDefaultAsync(e => e.Id == employeeId, cancellationToken);
 
@@ -249,6 +265,21 @@ public sealed class TimeClockController(ApplicationDbContext db) : Controller
         return RedirectToAction(nameof(Index), new { employeeId });
     }
 
+    
+    // Employees can only clock themselves in/out; managers can act for any employee.
+    private async Task<int?> ResolveEmployeeIdAsync(int requestedEmployeeId, CancellationToken cancellationToken)
+    {
+        if (User.IsInRole("Manager"))
+            return requestedEmployeeId;
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var linkedEmployee = await db.Employees
+            .AsNoTracking()
+            .FirstOrDefaultAsync(e => e.UserId == userId, cancellationToken);
+
+        return linkedEmployee?.Id;
+    }
+    
     private static DateTime NormalizeToUtc(DateTime value) =>
         value.Kind switch
         {
@@ -256,4 +287,6 @@ public sealed class TimeClockController(ApplicationDbContext db) : Controller
             DateTimeKind.Local => value.ToUniversalTime(),
             _ => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(value, DateTimeKind.Unspecified))
         };
+    
+    
 }
