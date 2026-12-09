@@ -14,6 +14,7 @@ namespace ClockRight.Services
             _context = context;
         }
 
+        // Check for overlapping shifts
         public async Task<bool> HasOverlappingShiftAsync(
             int employeeId, Shift newShift)
         {
@@ -34,17 +35,16 @@ namespace ClockRight.Services
                 .AnyAsync(a =>
                     a.EmployeeId == employeeId &&
                     a.ShiftId != newShift.Id &&
+                    a.Shift != null &&
                     (
-                        (a.Shift!.EndTime <= newShift.StartTime &&
-                         a.Shift!.EndTime >
+                        (a.Shift.EndTime <= newShift.StartTime &&
+                         a.Shift.EndTime >
                             newShift.StartTime.AddHours(-minimumRestHours))
                         ||
-                        (a.Shift!.StartTime >= newShift.EndTime &&
-                         a.Shift!.StartTime <
+                        (a.Shift.StartTime >= newShift.EndTime &&
+                         a.Shift.StartTime <
                             newShift.EndTime.AddHours(minimumRestHours))
                     ));
         }
-
-
     }
 }
